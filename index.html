@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prism | 思维棱镜 (Debug Mode)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #e2e8f0; }
+        .serif { font-family: 'Noto Serif SC', serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* 调试面板样式 */
+        .debug-panel {
+            position: fixed; bottom: 80px; right: 20px; z-index: 100;
+            background: rgba(15, 23, 42, 0.9); border: 1px solid #334155;
+            padding: 10px; border-radius: 8px; font-family: monospace; font-size: 10px;
+            max-width: 300px; max-height: 400px; overflow: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="max-w-md mx-auto min-h-screen relative flex flex-col">
+    <header class="p-6 flex justify-between items-center bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 border-b border-slate-800">
+        <h1 class="text-xl font-bold tracking-widest text-white">PRISM <span class="text-xs font-normal text-slate-400">| 调试版</span></h1>
+        <div class="flex space-x-2">
+            <button @click="debugMode = !debugMode" class="px-2 py-1 text-[10px] bg-slate-700 rounded text-indigo-400 border border-indigo-500/30">DEBUG</button>
+            <div class="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-xs font-bold shadow-lg shadow-indigo-500/20">P</div>
+        </div>
+    </header>
+
+    <div v-if="debugMode" class="debug-panel shadow-2xl border-indigo-500/50">
+        <div class="flex justify-between border-b border-slate-700 pb-1 mb-2">
+            <span class="text-indigo-400 font-bold">STATE VIEW</span>
+            <button @click="addTestCard" class="text-green-400 text-[9px] underline">+ 模拟推送</button>
+        </div>
+        <pre class="text-slate-400">{{ JSON.stringify(feed, null, 2) }}</pre>
+    </div>
+
+    <main class="flex-1 p-4 space-y-8 overflow-y-auto no-scrollbar pb-24">
+        <article v-for="(item, index) in feed" :key="index" class="bg-slate-800 rounded-2xl p-6 shadow-xl border border-slate-700 relative overflow-hidden group transition-all duration-300 hover:border-indigo-500/50">
+            
+            <div class="absolute -top-10 -right-10 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl"></div>
+
+            <div class="flex justify-between items-start mb-4 opacity-70">
+                <span class="text-xs font-mono px-2 py-1 rounded bg-slate-700 text-indigo-300">{{ item.source }}</span>
+                <span class="text-[10px] text-slate-500 italic">ID: {{ index }}</span>
+            </div>
+            
+            <h2 class="text-lg font-bold mb-6 leading-relaxed text-slate-200">{{ item.title }}</h2>
+
+            <div class="mb-6 pl-4 border-l-2 border-indigo-500">
+                <p class="serif text-xl text-white italic leading-8">"{{ item.analysis.core_insight }}"</p>
+            </div>
+
+            <div class="flex space-x-2 mb-4 overflow-x-auto no-scrollbar">
+                <button 
+                    v-for="(lens, lIndex) in item.analysis.lenses" 
+                    :key="lIndex"
+                    @click="setLens(index, lIndex)"
+                    class="px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap"
+                    :class="item.activeLens === lIndex ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'bg-slate-700 text-slate-400 hover:bg-slate-600'"
+                >
+                    {{ lens.perspective.split(':')[0] }}
+                </button>
+            </div>
+
+            <div class="bg-slate-900/50 p-4 rounded-xl min-h-[120px] transition-all duration-300 border border-transparent hover:border-slate-700">
+                <h3 class="text-xs text-indigo-400 font-bold mb-2 uppercase tracking-wide">
+                    {{ item.analysis.lenses[item.activeLens].perspective }}
+                </h3>
+                <p class="text-sm text-slate-300 leading-6 text-justify">
+                    {{ item.analysis.lenses[item.activeLens].content }}
+                </p>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-slate-700/50">
+                <button @click="toggleHole(index)" class="text-xs text-slate-500 hover:text-indigo-400 flex items-center space-x-1 transition">
+                    <span>🕳️ 进入兔子洞 (深度关联)</span>
+                    <span :class="{'rotate-180': item.showRabbitHole}" class="transition-transform duration-300">▼</span>
+                </button>
+                <div v-if="item.showRabbitHole" class="mt-3 space-y-2">
+                    <div v-for="(hole, hIndex) in item.analysis.rabbit_hole" :key="hIndex" class="text-xs text-slate-400 bg-slate-800 px-2 py-1.5 rounded border border-slate-700/50 hover:border-indigo-500/30 transition">
+                        🔍 {{ hole }}
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <div v-if="loading" class="text-center py-10 text-slate-500 animate-pulse">
+            <div class="inline-block w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <div>正在多维解析深度智识...</div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const { createApp } = Vue;
+
+    createApp({
+        data() {
+            return {
+                loading: false,
+                debugMode: false,
+                feed: []
+            }
+        },
+        mounted() {
+            this.loadData();
+        },
+        methods: {
+            async loadData() {
+                this.loading = true;
+                setTimeout(() => {
+                    const data = this.getMockData();
+                    this.feed = data.map(item => ({
+                        ...item, 
+                        activeLens: 0, 
+                        showRabbitHole: false
+                    }));
+                    this.loading = false;
+                    console.log("✅ Initial Data Loaded", this.feed);
+                }, 800);
+            },
+            setLens(itemIndex, lensIndex) {
+                this.feed[itemIndex].activeLens = lensIndex;
+                console.log(`🎯 Switched Card ${itemIndex} to Lens ${lensIndex}`);
+            },
+            toggleHole(itemIndex) {
+                this.feed[itemIndex].showRabbitHole = !this.feed[itemIndex].showRabbitHole;
+                console.log(`🕳️ Toggle Rabbit Hole for Card ${itemIndex}`);
+            },
+            addTestCard() {
+                const newCard = {
+                    source: "调试模拟",
+                    title: "当 AI 具备了自我调试的能力，前端开发者的边界在哪？",
+                    url: "#",
+                    activeLens: 0,
+                    showRabbitHole: false,
+                    analysis: {
+                        core_insight: "调试不再是寻找错误，而是与代码进行一场关于逻辑的对话。",
+                        lenses: [
+                            { perspective: "技术哲学: 自动化", content: "如果 AI 能写出比人更难读懂但运行更完美的闭包，人类是否还需要理解源码？" }
+                        ],
+                        rabbit_hole: ["递归神经网络", "自修复系统"]
+                    }
+                };
+                this.feed.unshift(newCard); // 插入到最前面
+            },
+            getMockData() {
+                // ... (保持你原有的 getMockData 内容不变)
+                return [
+                    {
+                        source: "知乎热榜 Top 1",
+                        title: "某一线明星隐婚生子被曝光，粉丝反应激烈",
+                        url: "https://zhihu.com",
+                        analysis: {
+                            core_insight: "在大众狂欢的表象下，这是集体道德审判带来的多巴胺奖赏回路。",
+                            lenses: [
+                                { perspective: "演化心理学: 八卦的功能", content: "八卦不仅是无聊的消遣，它是人类维护群体规范、剔除'搭便车者'的核心机制。" },
+                                { perspective: "传播学: 拟社会互动", content: "粉丝与偶像建立的是'拟社会关系'，这种单向的情感投入被打破时，背叛感极强。" }
+                            ],
+                            rabbit_hole: ["邓巴数", "推荐书籍：《乌合之众》"]
+                        }
+                    }
+                ];
+            }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
